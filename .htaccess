@@ -4,16 +4,43 @@ RewriteBase /masonry_voting_system/
 
 # -----------------------------------------------
 # Clean URL routing
-# [END] stops ALL further rewrite passes after
-# the internal rewrite, preventing the 403 loop.
+# [END] stops ALL further rewrite passes.
 # -----------------------------------------------
-RewriteRule ^$                      index.php                           [END]
-RewriteRule ^login/?$               index.php                           [END]
-RewriteRule ^auth/?$                app/core/auth.php                   [END,QSA]
-RewriteRule ^logout/?$              app/core/logout.php                 [END]
 
-RewriteRule ^admin/dashboard/?$     app/views/admin/dashboard.php       [END]
-RewriteRule ^admin/members/?$       app/views/admin/members.php         [END]
-RewriteRule ^admin/chapters/?$      app/views/admin/chapters.php        [END]
+# Auth
+RewriteRule ^$                           index.php                                  [END]
+RewriteRule ^login/?$                    index.php                                  [END]
+RewriteRule ^auth/?$                     app/core/auth.php                          [END,QSA]
+RewriteRule ^logout/?$                   app/core/logout.php                        [END]
 
-RewriteRule ^member/dashboard/?$    app/views/member/dashboard.php      [END]
+# Admin Views
+RewriteRule ^admin/dashboard/?$          app/views/admin/dashboard.php              [END]
+RewriteRule ^admin/elections/?$          app/views/admin/elections.php              [END]
+RewriteRule ^admin/election/([0-9]+)/?$  app/views/admin/election_detail.php        [END]
+RewriteRule ^admin/members/?$            app/views/admin/members.php                [END]
+RewriteRule ^admin/forum/?$              app/views/admin/forum.php                  [END]
+RewriteRule ^admin/forum/topic/?$        app/views/admin/forum_topic.php            [END]
+RewriteRule ^admin/chapters/?$           app/views/admin/chapters.php               [END]
+
+# Member Views
+RewriteRule ^member/dashboard/?$         app/views/member/dashboard.php             [END]
+RewriteRule ^member/ballots/?$           app/views/member/ballots.php               [END]
+RewriteRule ^member/candidacy/?$         app/views/member/candidacy.php             [END]
+RewriteRule ^member/history/?$           app/views/member/history.php               [END]
+RewriteRule ^member/forum/?$             app/views/member/forum.php                 [END]
+RewriteRule ^member/forum/topic/?$       app/views/member/forum_topic.php           [END]
+
+# API Endpoints
+RewriteRule ^api/create_session/?$       app/api/create_session.php                 [END,QSA]
+RewriteRule ^api/update_session/?$       app/api/update_session.php                 [END,QSA]
+RewriteRule ^api/create_position/?$      app/api/create_position.php                [END,QSA]
+RewriteRule ^api/add_candidate/?$        app/api/add_candidate.php                  [END,QSA]
+RewriteRule ^api/state_controller/?$     app/api/state_controller.php               [END,QSA]
+RewriteRule ^api/cast_vote/?$            app/api/cast_vote.php                      [END,QSA]
+RewriteRule ^api/apply_candidacy/?$      app/api/apply_candidacy.php                [END,QSA]
+RewriteRule ^api/review_application/?$   app/api/review_application.php             [END,QSA]
+RewriteRule ^api/forum/create_topic/?$   app/api/forum_create_topic.php             [END,QSA]
+RewriteRule ^api/forum/add_reply/?$      app/api/forum_add_reply.php                [END,QSA]
+RewriteRule ^api/forum/moderate/?$       app/api/forum_moderate.php                 [END,QSA]
+RewriteRule ^api/forum/vote/?$           app/api/forum_vote.php                     [END,QSA]
+RewriteRule ^api/forum/upload_image/?$   app/api/forum_upload_image.php             [END,QSA]

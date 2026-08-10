@@ -139,6 +139,12 @@ body {
     border-color: var(--accent-cyan);
     box-shadow: 0 0 0 1px var(--accent-cyan);
 }
+
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+    color-scheme: dark;
+}
 .input-with-icon .right-icon {
     position: absolute;
     right: 16px;

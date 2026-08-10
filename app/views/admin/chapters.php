@@ -121,9 +121,10 @@ try {
         
         <ul class="nav-links">
             <li><a href="<?= BASE_URL ?>/admin/dashboard"><i class="ph ph-squares-four"></i> DASHBOARD</a></li>
+            <li><a href="<?= BASE_URL ?>/admin/elections"><i class="ph ph-check-square-offset"></i> ELECTIONS</a></li>
             <li><a href="<?= BASE_URL ?>/admin/chapters" class="active"><i class="ph ph-bank"></i> CHAPTERS</a></li>
             <li><a href="<?= BASE_URL ?>/admin/members"><i class="ph ph-users"></i> MEMBERS</a></li>
-            <li><a href="#"><i class="ph ph-list-dashes"></i> ACTIVE POLLS</a></li>
+            <li><a href="<?= BASE_URL ?>/admin/forum"><i class="ph ph-chats"></i> FORUM</a></li>
             <li><a href="#"><i class="ph ph-chart-bar"></i> RESULTS</a></li>
             <li><a href="#"><i class="ph ph-gear"></i> SETTINGS</a></li>
         </ul>

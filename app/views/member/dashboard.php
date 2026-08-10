@@ -8,10 +8,33 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'voter') {
     exit();
 }
 
-$first_name = isset($_SESSION['first_name']) && !empty($_SESSION['first_name']) ? $_SESSION['first_name'] : 'MEMBER';
-$last_name = isset($_SESSION['last_name']) ? $_SESSION['last_name'] : '';
-$member_id = isset($_SESSION['member_id']) && !empty($_SESSION['member_id']) ? $_SESSION['member_id'] : $_SESSION['username'];
+// Fetch user and chapter data
+$stmt = $pdo->prepare("
+    SELECT u.*, c.chapter_name, c.chapter_number
+    FROM users u 
+    LEFT JOIN chapters c ON u.chapter_id = c.id 
+    WHERE u.id = ?
+");
+$stmt->execute([$_SESSION['user_id']]);
+$user = $stmt->fetch();
+
+$first_name = !empty($user['first_name']) ? $user['first_name'] : 'MEMBER';
+$last_name = !empty($user['last_name']) ? $user['last_name'] : '';
 $full_name = trim($first_name . ' ' . $last_name);
+$member_id = !empty($user['member_id']) ? $user['member_id'] : $user['username'];
+$chapter_str = $user['chapter_name'] ? ($user['chapter_name'] . ' No. ' . $user['chapter_number']) : 'UNASSIGNED CHAPTER';
+
+// Fetch pending votes count (open positions where this user hasn't voted)
+$stmt = $pdo->prepare("
+    SELECT COUNT(*) FROM positions p
+    WHERE p.status = 'VOTING_OPEN'
+    AND NOT EXISTS (
+        SELECT 1 FROM votes v WHERE v.position_id = p.id AND v.voter_id = ?
+    )
+");
+$stmt->execute([$_SESSION['user_id']]);
+$pending_votes = $stmt->fetchColumn();
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -93,8 +116,16 @@ $full_name = trim($first_name . ' ' . $last_name);
         
         <ul class="nav-links">
             <li><a href="<?= BASE_URL ?>/member/dashboard" class="active"><i class="ph ph-squares-four"></i> OVERVIEW</a></li>
-            <li><a href="#"><i class="ph ph-check-square-offset"></i> BALLOTS</a></li>
-            <li><a href="#"><i class="ph ph-clock-counter-clockwise"></i> HISTORY</a></li>
+            <li>
+                <a href="<?= BASE_URL ?>/member/ballots">
+                    <i class="ph ph-check-square-offset"></i> BALLOTS
+                    <?php if ($pending_votes > 0): ?>
+                    <span style="background:var(--accent-cyan); color:var(--bg-dark); padding:2px 6px; border-radius:10px; font-size:10px; margin-left:auto; font-weight:bold;"><?= $pending_votes ?></span>
+                    <?php endif; ?>
+                </a>
+            </li>
+            <li><a href="<?= BASE_URL ?>/member/history"><i class="ph ph-clock-counter-clockwise"></i> HISTORY</a></li>
+            <li><a href="<?= BASE_URL ?>/member/forum"><i class="ph ph-chats"></i> FORUM</a></li>
             <li><a href="#"><i class="ph ph-gear"></i> PREFERENCES</a></li>
         </ul>
         
@@ -141,24 +172,26 @@ $full_name = trim($first_name . ' ' . $last_name);
             <div class="id-card">
                 <div class="id-badge">
                     <i class="ph ph-check-circle"></i> VERIFIED
-                </div>
                 <div class="id-avatar">
                     <i class="ph ph-user"></i>
                 </div>
                 <div class="id-details">
                     <h2><?= htmlspecialchars(strtoupper($full_name)); ?></h2>
-                    <p>MEMBER ID: <span style="color: var(--accent-cyan);"><?= htmlspecialchars($member_id); ?></span></p>
+                    <div class="id-meta">
+                        <span><i class="ph ph-identification-card"></i> ID: <?= htmlspecialchars($member_id); ?></span>
+                        <span><i class="ph ph-bank"></i> <?= htmlspecialchars(strtoupper($chapter_str)); ?></span>
+                    </div>
+                </div>
+                <div class="id-status">
+                    <i class="ph ph-check-circle"></i> VERIFIED VOTER
                 </div>
             </div>
 
-            <div class="status-bar">
-                <div class="status-item">
-                    <span class="status-label">Node Status</span>
-                    <span class="status-val"><div class="dot"></div> SYNCED</span>
-                </div>
-                <div class="status-item">
-                    <span class="status-label">Active Ballots</span>
-                    <span class="status-val">0</span>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="ph ph-file-text"></i></div>
+                    <div class="stat-value"><?= $pending_votes ?></div>
+                    <div class="stat-label">Pending Votes</div>
                 </div>
             </div>
             
