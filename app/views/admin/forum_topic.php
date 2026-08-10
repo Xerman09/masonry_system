@@ -88,7 +88,7 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
         .r-mod-btn.del:hover { background: rgba(239,68,68,0.1); color: #ef4444; border-color:#ef4444;}
 
         /* Reply Input */
-        .reply-box { margin-bottom: 32px; margin-left: 48px; }
+        .reply-box { margin-bottom: 32px; margin-top: 16px; }
         .reply-box-inner { border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-dark); overflow: hidden; }
         
         /* Comment Thread */
@@ -197,9 +197,13 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
                     <form id="reply-form">
                         <div class="reply-box-inner">
                             <textarea id="reply-content" rows="4" style="width:100%; background:transparent; border:none; color:var(--text-primary); padding:12px; font-family:var(--font-sans); resize:vertical; outline:none;" placeholder="What are your thoughts?" required></textarea>
+                            <div id="reply-image-preview-container" style="display:none; position:relative; padding:12px; border-top:1px solid var(--border-color);">
+                                <img id="reply-image-preview" src="" style="max-height:150px; max-width:100%; border-radius:4px; border:1px solid var(--border-color);">
+                                <button type="button" onclick="removeImagePreview('reply-image-upload', 'reply-image-preview-container')" style="position:absolute; top:20px; left:20px; background:rgba(0,0,0,0.7); color:#fff; border:none; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; cursor:pointer;"><i class="ph ph-x"></i></button>
+                            </div>
                             <div style="background:rgba(255,255,255,0.02); border-top:1px solid var(--border-color); padding:8px; display:flex; justify-content:space-between; align-items:center;">
                                 <button type="button" onclick="document.getElementById('reply-image-upload').click()" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; padding:6px; border-radius:4px; transition:0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'"><i class="ph ph-image" style="font-size:20px;"></i></button>
-                                <input type="file" id="reply-image-upload" accept="image/*" style="display:none;" onchange="uploadImage(this, 'reply-content')">
+                                <input type="file" id="reply-image-upload" accept="image/*" style="display:none;" onchange="previewImage(this, 'reply-image-preview-container', 'reply-image-preview')">
                                 
                                 <button type="submit" id="reply-btn" style="background:var(--text-primary); color:#000; border:none; padding:6px 16px; border-radius:20px; font-weight:600; cursor:pointer;">Comment</button>
                             </div>
@@ -272,26 +276,20 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
             setTimeout(() => t.classList.remove('show'), 3000);
         }
 
-        async function uploadImage(input, targetTextareaId) {
-            if (!input.files || input.files.length === 0) return;
-            const file = input.files[0];
-            const body = new FormData();
-            body.append('image', file);
+        function previewImage(input, previewContainerId, previewImgId) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById(previewImgId).src = e.target.result;
+                    document.getElementById(previewContainerId).style.display = 'block';
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
 
-            const textarea = document.getElementById(targetTextareaId);
-            const originalPlaceholder = textarea.placeholder;
-            textarea.placeholder = 'Uploading image...';
-
-            try {
-                const res = await fetch('<?= BASE_URL ?>/api/forum/upload_image', { method: 'POST', body });
-                const data = await res.json();
-                if (data.success) {
-                    const imgMarkdown = `\n![Image](${data.url})\n`;
-                    textarea.value += imgMarkdown;
-                } else { showToast(data.message, true); }
-            } catch(e) { showToast("Image upload failed.", true); }
-            textarea.placeholder = originalPlaceholder;
-            input.value = ''; 
+        function removeImagePreview(inputId, previewContainerId) {
+            document.getElementById(inputId).value = '';
+            document.getElementById(previewContainerId).style.display = 'none';
         }
 
         async function vote(type, id, val, el) {
@@ -359,6 +357,11 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
                 const body = new FormData();
                 body.append('topic_id', <?= $topic['id'] ?>);
                 body.append('content', document.getElementById('reply-content').value);
+                
+                const fileInput = document.getElementById('reply-image-upload');
+                if (fileInput.files.length > 0) {
+                    body.append('image', fileInput.files[0]);
+                }
 
                 try {
                     const res = await fetch('<?= BASE_URL ?>/api/forum/add_reply', { method: 'POST', body });

@@ -19,9 +19,26 @@ $topic_id = intval($_POST['topic_id'] ?? 0);
 $content = trim($_POST['content'] ?? '');
 $user_id = $_SESSION['user_id'];
 
-if (!$topic_id || empty($content)) {
-    echo json_encode(['success' => false, 'message' => 'Topic ID and content are required.']);
+if (empty($content) || !$topic_id) {
+    echo json_encode(['success' => false, 'message' => 'Content is required.']);
     exit();
+}
+
+// Handle optional image upload
+if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+    $file = $_FILES['image'];
+    $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (in_array($file['type'], $allowedTypes) && $file['size'] <= 5 * 1024 * 1024) {
+        $uploadDir = __DIR__ . '/../../assets/uploads/forum/';
+        if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
+        
+        $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
+        $filename = uniqid('img_') . '.' . $ext;
+        if (move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) {
+            $url = BASE_URL . '/assets/uploads/forum/' . $filename;
+            $content .= "\n\n![Image]($url)";
+        }
+    }
 }
 
 try {

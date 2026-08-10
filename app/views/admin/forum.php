@@ -278,9 +278,14 @@ function extractSnippetAndImage($markdown) {
                 <div class="form-group" style="margin-bottom: 0;">
                     <div style="background:var(--bg-card); border: 1px solid var(--border-color); border-top: none; padding:8px 12px; display:flex; gap:8px;">
                          <button type="button" onclick="document.getElementById('topic-image-upload').click()" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-family:var(--font-mono); font-size:18px; padding:4px; border-radius:4px; transition:0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'"><i class="ph ph-image"></i></button>
-                         <input type="file" id="topic-image-upload" accept="image/*" style="display:none;" onchange="uploadImage(this, 'topic-content')">
+                         <input type="file" id="topic-image-upload" accept="image/*" style="display:none;" onchange="previewImage(this, 'topic-image-preview-container', 'topic-image-preview')">
                     </div>
                     <textarea id="topic-content" rows="8" style="width:100%; background:var(--bg-dark); border:1px solid var(--border-color); border-top:none; border-radius:0 0 4px 4px; color:var(--text-primary); padding:16px; font-family:var(--font-sans); resize:vertical;" placeholder="Text (optional)" required></textarea>
+                    
+                    <div id="topic-image-preview-container" style="display:none; position:relative; padding:16px; background:var(--bg-dark); border:1px solid var(--border-color); border-top:none; border-radius:0 0 4px 4px;">
+                        <img id="topic-image-preview" src="" style="max-height:200px; max-width:100%; border-radius:4px; border:1px solid var(--border-color);">
+                        <button type="button" onclick="removeImagePreview('topic-image-upload', 'topic-image-preview-container')" style="position:absolute; top:24px; left:24px; background:rgba(0,0,0,0.7); color:#fff; border:none; border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; cursor:pointer;"><i class="ph ph-x"></i></button>
+                    </div>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:16px;">
                     <button type="button" onclick="closeModal(null, 'create-topic-modal')" style="background:transparent; border:1px solid var(--text-primary); color:var(--text-primary); padding:8px 24px; border-radius:20px; font-weight:600; cursor:pointer;">Cancel</button>
@@ -325,26 +330,20 @@ function extractSnippetAndImage($markdown) {
             setTimeout(() => t.classList.remove('show'), 3000);
         }
 
-        async function uploadImage(input, targetTextareaId) {
-            if (!input.files || input.files.length === 0) return;
-            const file = input.files[0];
-            const body = new FormData();
-            body.append('image', file);
+        function previewImage(input, previewContainerId, previewImgId) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById(previewImgId).src = e.target.result;
+                    document.getElementById(previewContainerId).style.display = 'block';
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
 
-            const textarea = document.getElementById(targetTextareaId);
-            const originalPlaceholder = textarea.placeholder;
-            textarea.placeholder = 'Uploading image...';
-
-            try {
-                const res = await fetch('<?= BASE_URL ?>/api/forum/upload_image', { method: 'POST', body });
-                const data = await res.json();
-                if (data.success) {
-                    const imgMarkdown = `\n![Image](${data.url})\n`;
-                    textarea.value += imgMarkdown;
-                } else { showToast(data.message, true); }
-            } catch(e) { showToast("Image upload failed.", true); }
-            textarea.placeholder = originalPlaceholder;
-            input.value = '';
+        function removeImagePreview(inputId, previewContainerId) {
+            document.getElementById(inputId).value = '';
+            document.getElementById(previewContainerId).style.display = 'none';
         }
 
         async function vote(type, id, val, el) {
@@ -394,6 +393,11 @@ function extractSnippetAndImage($markdown) {
             body.append('category_id', document.getElementById('topic-cat').value);
             body.append('title', document.getElementById('topic-title').value);
             body.append('content', document.getElementById('topic-content').value);
+            
+            const fileInput = document.getElementById('topic-image-upload');
+            if (fileInput.files.length > 0) {
+                body.append('image', fileInput.files[0]);
+            }
 
             try {
                 const res = await fetch('<?= BASE_URL ?>/api/forum/create_topic', { method: 'POST', body });
