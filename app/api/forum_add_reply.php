@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $topic_id = intval($_POST['topic_id'] ?? 0);
+$parent_id = !empty($_POST['parent_id']) ? intval($_POST['parent_id']) : null;
 $content = trim($_POST['content'] ?? '');
 $user_id = $_SESSION['user_id'];
 
@@ -52,8 +53,8 @@ try {
         exit();
     }
 
-    $stmt = $pdo->prepare("INSERT INTO forum_replies (topic_id, user_id, content) VALUES (?, ?, ?)");
-    $stmt->execute([$topic_id, $user_id, $content]);
+    $stmt = $pdo->prepare("INSERT INTO forum_replies (topic_id, parent_id, user_id, content) VALUES (?, ?, ?, ?)");
+    $stmt->execute([$topic_id, $parent_id, $user_id, $content]);
     
     // Update topic updated_at
     $stmt = $pdo->prepare("UPDATE forum_topics SET updated_at = CURRENT_TIMESTAMP WHERE id = ?");

@@ -15,50 +15,7 @@ $category_id = intval($_GET['category'] ?? 0);
 $stmt = $pdo->query("SELECT * FROM forum_categories ORDER BY display_order");
 $categories = $stmt->fetchAll();
 
-$where = "1=1";
-$params = [];
-if ($category_id > 0) {
-    $where .= " AND t.category_id = ?";
-    $params[] = $category_id;
-}
-
-$orderBy = "t.is_pinned DESC, ";
-if ($sort === 'new') {
-    $orderBy .= "t.created_at DESC";
-} elseif ($sort === 'top') {
-    $orderBy .= "score DESC, t.created_at DESC";
-} else {
-    $orderBy .= "(score - DATEDIFF(NOW(), t.created_at)) DESC, t.created_at DESC";
-}
-
-$stmt = $pdo->prepare("
-    SELECT t.*, u.first_name, u.last_name, c.name as category_name, c.color as category_color,
-        (SELECT COUNT(*) FROM forum_replies WHERE topic_id = t.id) as reply_count,
-        (SELECT COALESCE(SUM(vote), 0) FROM forum_votes WHERE target_type = 'topic' AND target_id = t.id) as score,
-        (SELECT vote FROM forum_votes WHERE target_type = 'topic' AND target_id = t.id AND user_id = ?) as user_vote
-    FROM forum_topics t
-    JOIN users u ON t.user_id = u.id
-    LEFT JOIN forum_categories c ON t.category_id = c.id
-    WHERE $where
-    ORDER BY $orderBy
-");
-$params_full = array_merge([$voter_id], $params);
-$stmt->execute($params_full);
-$topics = $stmt->fetchAll();
-
-function extractSnippetAndImage($markdown) {
-    // Check for image
-    $imgUrl = '';
-    if (preg_match('/!\[.*?\]\((.*?)\)/', $markdown, $matches)) {
-        $imgUrl = $matches[1];
-    }
-    // Clean markdown for text snippet
-    $text = strip_tags(preg_replace('/!\[.*?\]\(.*?\)/', '', $markdown)); // remove images
-    $text = preg_replace('/[#*`_~>]+/', '', $text); // remove basic markdown chars
-    $snippet = mb_substr(trim($text), 0, 150);
-    if (mb_strlen(trim($text)) > 150) $snippet .= '...';
-    return ['snippet' => $snippet, 'image' => $imgUrl];
-}
+// Fetch via JS
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -74,12 +31,6 @@ function extractSnippetAndImage($markdown) {
         .sidebar-column { width: 300px; flex-shrink: 0; display: none; }
         @media (min-width: 900px) { .sidebar-column { display: block; } }
         
-        /* Filter Bar */
-        .r-filter-bar { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 4px; padding: 12px 16px; margin-bottom: 16px; display: flex; gap: 16px; align-items: center; }
-        .r-filter-btn { background: transparent; border: none; color: var(--text-muted); padding: 8px 12px; border-radius: 20px; font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; text-decoration: none; transition: background 0.2s; }
-        .r-filter-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
-        .r-filter-btn.active { background: rgba(255,255,255,0.1); color: var(--text-primary); }
-
         /* Post Card */
         .r-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 4px; margin-bottom: 16px; display: flex; transition: border-color 0.2s; cursor: pointer; overflow: hidden; }
         .r-card:hover { border-color: #818384; }
@@ -98,8 +49,9 @@ function extractSnippetAndImage($markdown) {
         .r-post-author:hover { text-decoration: underline; }
         
         .r-post-title { font-size: 18px; font-weight: 500; color: var(--text-primary); margin-bottom: 8px; line-height: 1.3; display:flex; align-items:center; gap:8px;}
-        .r-post-snippet { font-size: 14px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 12px; overflow-wrap: break-word; }
-        .r-post-image { width: 100%; max-height: 500px; object-fit: contain; background: #000; border-radius: 4px; margin-bottom: 12px; border: 1px solid var(--border-color); }
+        .r-post-excerpt { font-size: 14px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 12px; overflow-wrap: break-word; }
+        .r-inline-img-container { margin-bottom: 12px; }
+        .r-inline-img { width: 100%; max-height: 500px; object-fit: contain; background: #000; border-radius: 4px; border: 1px solid var(--border-color); }
         
         .r-post-actions { display: flex; gap: 4px; }
         .r-action-btn { background: transparent; border: none; color: var(--text-muted); font-size: 12px; font-weight: 600; padding: 8px; border-radius: 4px; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: background 0.2s; }
@@ -117,6 +69,11 @@ function extractSnippetAndImage($markdown) {
         .r-cat-item:hover { background: rgba(255,255,255,0.05); }
         .r-cat-item:last-child { border-bottom: none; }
         .r-cat-icon { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #fff; margin-right: 12px; }
+
+        /* Feed specific */
+        .sort-btn { background:transparent; border:none; color:var(--text-muted); font-size:14px; font-weight:600; padding:8px 16px; border-radius:20px; cursor:pointer; display:flex; align-items:center; gap:6px; transition:0.2s; font-family:var(--font-sans); }
+        .sort-btn:hover { background:rgba(255,255,255,0.1); }
+        .sort-btn.active { background:rgba(255,255,255,0.1); color:var(--text-primary); }
     </style>
 </head>
 <body class="dashboard-layout">
@@ -151,73 +108,29 @@ function extractSnippetAndImage($markdown) {
             <div class="reddit-layout">
                 <!-- FEED COLUMN -->
                 <div class="feed-column">
-                    <!-- Create Post input mimic -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                        <div style="display:flex; gap:8px;">
+                            <button class="sort-btn active" onclick="setSort('new', this)"><i class="ph ph-sparkle"></i> New</button>
+                            <button class="sort-btn" onclick="setSort('hot', this)"><i class="ph ph-fire"></i> Hot</button>
+                            <button class="sort-btn" onclick="setSort('top', this)"><i class="ph ph-chart-line-up"></i> Top</button>
+                        </div>
+                        <div style="position:relative; width:250px;">
+                            <i class="ph ph-magnifying-glass" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-muted);"></i>
+                            <input type="text" id="search-input" placeholder="Search topics..." style="width:100%; background:var(--bg-card); border:1px solid var(--border-color); color:var(--text-primary); padding:8px 12px 8px 36px; border-radius:20px; outline:none; font-family:var(--font-sans);" onkeypress="if(event.key==='Enter') doSearch()">
+                        </div>
+                    </div>
+
                     <div class="r-card" style="padding:12px; align-items:center; gap:12px;" onclick="openModal('create-topic-modal')">
                         <div class="avatar" style="width:36px; height:36px; border-radius:50%; background:rgba(61,243,228,0.1); color:var(--accent-cyan); display:flex; align-items:center; justify-content:center;"><i class="ph ph-user"></i></div>
                         <input type="text" placeholder="Create Post" style="flex:1; background:rgba(255,255,255,0.05); border:1px solid var(--border-color); border-radius:4px; padding:10px 16px; color:var(--text-primary); cursor:pointer;" readonly>
                         <i class="ph ph-image" style="color:var(--text-muted); font-size:24px; cursor:pointer; padding:6px; transition:0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'"></i>
                     </div>
 
-                    <!-- Filter Bar -->
-                    <div class="r-filter-bar">
-                        <a href="?sort=hot<?= $category_id ? '&category='.$category_id : '' ?>" class="r-filter-btn <?= $sort==='hot'?'active':'' ?>"><i class="ph ph-fire" style="font-size:20px;"></i> Hot</a>
-                        <a href="?sort=new<?= $category_id ? '&category='.$category_id : '' ?>" class="r-filter-btn <?= $sort==='new'?'active':'' ?>"><i class="ph ph-sparkle" style="font-size:20px;"></i> New</a>
-                        <a href="?sort=top<?= $category_id ? '&category='.$category_id : '' ?>" class="r-filter-btn <?= $sort==='top'?'active':'' ?>"><i class="ph ph-trend-up" style="font-size:20px;"></i> Top</a>
+                    <div id="feed-container"></div>
+                    
+                    <div id="loading-spinner" style="text-align:center; padding:24px; color:var(--text-muted); display:none;">
+                        <i class="ph ph-spinner ph-spin" style="font-size:24px;"></i> Loading more topics...
                     </div>
-
-                    <!-- Topics -->
-                    <?php if (empty($topics)): ?>
-                        <div style="text-align:center; padding:60px; color:var(--text-muted); border: 1px dashed var(--border-color); border-radius:4px; margin-top:24px;">
-                            <i class="ph ph-chats" style="font-size:48px; display:block; margin-bottom:12px; opacity:0.4;"></i>
-                            No posts found.
-                        </div>
-                    <?php else: ?>
-                        <?php foreach ($topics as $topic): ?>
-                            <?php 
-                                $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''));
-                                $time_str = '<script>document.write(timeAgo("'.$topic['created_at'].'"))</script>';
-                                $extract = extractSnippetAndImage($topic['content']);
-                            ?>
-                            <div class="r-card">
-                                <div class="r-vote-col" onclick="event.stopPropagation()">
-                                    <i class="ph ph-caret-up r-vote-btn up <?= $topic['user_vote'] == 1 ? 'upvoted' : '' ?>" onclick="vote('topic', <?= $topic['id'] ?>, <?= $topic['user_vote'] == 1 ? 0 : 1 ?>, this)"></i>
-                                    <span class="r-vote-score" id="score-topic-<?= $topic['id'] ?>"><?= $topic['score'] ?></span>
-                                    <i class="ph ph-caret-down r-vote-btn down <?= $topic['user_vote'] == -1 ? 'downvoted' : '' ?>" onclick="vote('topic', <?= $topic['id'] ?>, <?= $topic['user_vote'] == -1 ? 0 : -1 ?>, this)"></i>
-                                </div>
-                                <div class="r-post-content" onclick="window.location.href='<?= BASE_URL ?>/member/forum/topic?id=<?= $topic['id'] ?>'">
-                                    <div class="r-post-meta">
-                                        <?php if($topic['category_name']): ?>
-                                            <span class="r-cat-tag" style="background:<?= htmlspecialchars($topic['category_color']) ?>22; color:<?= htmlspecialchars($topic['category_color']) ?>; border:1px solid <?= htmlspecialchars($topic['category_color']) ?>55;"><?= htmlspecialchars($topic['category_name']) ?></span>
-                                        <?php endif; ?>
-                                        <span class="r-post-author">Posted by u/<?= htmlspecialchars(strtolower(str_replace(' ', '', $author))) ?></span>
-                                        <span><?= $time_str ?></span>
-                                    </div>
-                                    <h3 class="r-post-title">
-                                        <?php if ($topic['is_pinned']): ?><i class="ph ph-push-pin" style="color:#22c55e;"></i><?php endif; ?>
-                                        <?php if ($topic['is_locked']): ?><i class="ph ph-lock-key" style="color:#ef4444;"></i><?php endif; ?>
-                                        <?= htmlspecialchars($topic['title']) ?>
-                                    </h3>
-                                    
-                                    <?php if ($extract['snippet']): ?>
-                                        <div class="r-post-snippet"><?= htmlspecialchars($extract['snippet']) ?></div>
-                                    <?php endif; ?>
-                                    
-                                    <?php if ($extract['image']): ?>
-                                        <img src="<?= htmlspecialchars($extract['image']) ?>" class="r-post-image" alt="Post Image">
-                                    <?php endif; ?>
-
-                                    <div class="r-post-actions" onclick="event.stopPropagation()">
-                                        <button class="r-action-btn" onclick="window.location.href='<?= BASE_URL ?>/member/forum/topic?id=<?= $topic['id'] ?>'">
-                                            <i class="ph ph-chat-teardrop" style="font-size:18px;"></i> <?= $topic['reply_count'] ?> Comments
-                                        </button>
-                                        <button class="r-action-btn" onclick="navigator.clipboard.writeText('<?= BASE_URL ?>/member/forum/topic?id=<?= $topic['id'] ?>'); showToast('Link copied!');">
-                                            <i class="ph ph-share-network" style="font-size:18px;"></i> Share
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
                 </div>
 
                 <!-- RIGHT SIDEBAR -->
@@ -226,16 +139,6 @@ function extractSnippetAndImage($markdown) {
                         <div class="r-widget-header">About Community</div>
                         <div class="r-widget-body">
                             <p>Welcome to the Masonry Voting System forum. A place for brethren to discuss candidates, share announcements, and engage with the community.</p>
-                            <div style="display:flex; justify-content:space-between; margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color);">
-                                <div style="text-align:center;">
-                                    <div style="font-size:16px; font-weight:bold; color:var(--text-primary);"><?= count($topics) ?></div>
-                                    <div style="font-size:12px;">Posts</div>
-                                </div>
-                                <div style="text-align:center;">
-                                    <div style="font-size:16px; font-weight:bold; color:var(--text-primary);"><span style="color:#22c55e;">●</span> Online</div>
-                                    <div style="font-size:12px;">Members</div>
-                                </div>
-                            </div>
                             <button class="r-create-btn" onclick="openModal('create-topic-modal')">Create Post</button>
                         </div>
                     </div>
@@ -243,19 +146,19 @@ function extractSnippetAndImage($markdown) {
                     <div class="r-widget">
                         <div class="r-widget-header">Categories</div>
                         <ul class="r-cat-list">
-                            <a href="?sort=<?= $sort ?>&category=0" class="r-cat-item" style="<?= $category_id == 0 ? 'background:rgba(255,255,255,0.05);' : '' ?>">
+                            <li onclick="setCategory(0, this)" class="r-cat-item" style="cursor:pointer; <?= !isset($_GET['category']) ? 'background:rgba(255,255,255,0.05);' : '' ?>">
                                 <div style="display:flex; align-items:center;">
                                     <div class="r-cat-icon" style="background:#4b5563;"><i class="ph ph-circles-four"></i></div>
                                     <span>All Categories</span>
                                 </div>
-                            </a>
+                            </li>
                             <?php foreach($categories as $c): ?>
-                                <a href="?sort=<?= $sort ?>&category=<?= $c['id'] ?>" class="r-cat-item" style="<?= $category_id == $c['id'] ? 'background:rgba(255,255,255,0.05);' : '' ?>">
+                                <li onclick="setCategory(<?= $c['id'] ?>, this)" class="r-cat-item" style="cursor:pointer;">
                                     <div style="display:flex; align-items:center;">
                                         <div class="r-cat-icon" style="background:<?= htmlspecialchars($c['color']) ?>;"><i class="ph ph-hash"></i></div>
                                         <span><?= htmlspecialchars($c['name']) ?></span>
                                     </div>
-                                </a>
+                                </li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
@@ -264,7 +167,6 @@ function extractSnippetAndImage($markdown) {
         </div>
     </main>
 
-    <!-- CREATE TOPIC MODAL -->
     <div id="create-topic-modal" class="modal-overlay" onclick="closeModal(event, 'create-topic-modal')">
         <div class="modal-content" onclick="event.stopPropagation()" style="max-width: 600px; border-radius: 4px;">
             <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px;">
@@ -302,26 +204,9 @@ function extractSnippetAndImage($markdown) {
         </div>
     </div>
 
-    <!-- TOAST -->
     <div id="toast" class="toast" style="border-radius:4px;"><i id="toast-icon" class="ph ph-check-circle"></i><span id="toast-msg"></span></div>
 
     <script>
-        function timeAgo(dateString) {
-            const date = new Date(dateString.replace(' ', 'T'));
-            const seconds = Math.floor((new Date() - date) / 1000);
-            let interval = seconds / 31536000;
-            if (interval > 1) return Math.floor(interval) + " yr. ago";
-            interval = seconds / 2592000;
-            if (interval > 1) return Math.floor(interval) + " mo. ago";
-            interval = seconds / 86400;
-            if (interval > 1) return Math.floor(interval) + " day(s) ago";
-            interval = seconds / 3600;
-            if (interval > 1) return Math.floor(interval) + " hr. ago";
-            interval = seconds / 60;
-            if (interval > 1) return Math.floor(interval) + " min. ago";
-            return "just now";
-        }
-
         function openModal(id) { document.getElementById(id).classList.add('active'); }
         function closeModal(e, id) {
             if (e && e.target !== document.getElementById(id)) return;
@@ -352,6 +237,109 @@ function extractSnippetAndImage($markdown) {
             document.getElementById(inputId).value = '';
             document.getElementById(previewContainerId).style.display = 'none';
         }
+
+        let currentPage = 1;
+        let currentSort = 'new';
+        let currentSearch = '';
+        let currentCategory = 0;
+        let isLoading = false;
+        let hasMore = true;
+
+        async function fetchTopics(append = false) {
+            if (isLoading || (!hasMore && append)) return;
+            isLoading = true;
+            document.getElementById('loading-spinner').style.display = 'block';
+
+            if (!append) {
+                document.getElementById('feed-container').innerHTML = '';
+                currentPage = 1;
+                hasMore = true;
+            }
+
+            try {
+                const res = await fetch(`<?= BASE_URL ?>/api/forum/get_topics?page=${currentPage}&sort=${currentSort}&search=${encodeURIComponent(currentSearch)}&category_id=${currentCategory}`);
+                const data = await res.json();
+                
+                if (data.success) {
+                    if (data.topics.length === 0) {
+                        hasMore = false;
+                        if (!append) {
+                            document.getElementById('feed-container').innerHTML = '<div style="padding:32px; text-align:center; color:var(--text-muted);">No topics found.</div>';
+                        }
+                    } else {
+                        data.topics.forEach(topic => {
+                            const card = document.createElement('div');
+                            card.className = 'r-card';
+                            card.style.cursor = 'pointer';
+                            card.onclick = () => window.location.href = `<?= BASE_URL ?>/member/forum/topic?id=${topic.id}`;
+                            
+                            let catTag = topic.category_name ? `<span class="r-cat-tag" style="background:${topic.category_color}22; color:${topic.category_color}; border:1px solid ${topic.category_color}55;">${topic.category_name}</span>` : '';
+                            let pins = '';
+                            if (topic.is_pinned == 1) pins += '<i class="ph ph-push-pin" style="color:#22c55e;"></i> ';
+                            if (topic.is_locked == 1) pins += '<i class="ph ph-lock-key" style="color:#ef4444;"></i> ';
+                            
+                            let imgHtml = topic.thumbnail ? `<div class="r-inline-img-container"><img src="${topic.thumbnail}" class="r-inline-img"></div>` : '';
+                            
+                            card.innerHTML = `
+                                <div class="r-vote-col" onclick="event.stopPropagation()">
+                                    <i class="ph ph-caret-up r-vote-btn up ${topic.user_vote == 1 ? 'upvoted' : ''}" onclick="vote('topic', ${topic.id}, ${topic.user_vote == 1 ? 0 : 1}, this)"></i>
+                                    <span class="r-vote-score" id="score-topic-${topic.id}">${topic.score}</span>
+                                    <i class="ph ph-caret-down r-vote-btn down ${topic.user_vote == -1 ? 'downvoted' : ''}" onclick="vote('topic', ${topic.id}, ${topic.user_vote == -1 ? 0 : -1}, this)"></i>
+                                </div>
+                                <div class="r-post-content">
+                                    <div class="r-post-meta">
+                                        ${catTag}
+                                        <span class="r-post-author">Posted by u/${topic.author_name}</span>
+                                        <span>${topic.time_ago}</span>
+                                    </div>
+                                    <h3 class="r-post-title">${pins}${topic.title}</h3>
+                                    ${imgHtml}
+                                    <p class="r-post-excerpt">${topic.excerpt}</p>
+                                    <div class="r-post-actions">
+                                        <button class="r-action-btn"><i class="ph ph-chat-teardrop"></i> ${topic.reply_count} Comments</button>
+                                        <button class="r-action-btn" onclick="event.stopPropagation(); navigator.clipboard.writeText('<?= BASE_URL ?>/member/forum/topic?id=${topic.id}'); showToast('Link copied!');"><i class="ph ph-share-network"></i> Share</button>
+                                    </div>
+                                </div>
+                            `;
+                            document.getElementById('feed-container').appendChild(card);
+                        });
+                        currentPage++;
+                    }
+                }
+            } catch (err) { console.error("Failed to load topics"); }
+            
+            isLoading = false;
+            document.getElementById('loading-spinner').style.display = 'none';
+        }
+
+        function setSort(sortType, btnEl) {
+            document.querySelectorAll('.sort-btn').forEach(btn => btn.classList.remove('active'));
+            if(btnEl) btnEl.classList.add('active');
+            currentSort = sortType;
+            fetchTopics(false);
+        }
+
+        function doSearch() {
+            currentSearch = document.getElementById('search-input').value;
+            fetchTopics(false);
+        }
+        
+        function setCategory(catId, el) {
+            document.querySelectorAll('.r-cat-item').forEach(li => li.style.background = 'transparent');
+            if(el) el.style.background = 'rgba(255,255,255,0.05)';
+            currentCategory = catId;
+            fetchTopics(false);
+        }
+        
+        // Infinite Scroll
+        window.addEventListener('scroll', () => {
+            if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 100) {
+                fetchTopics(true);
+            }
+        });
+        
+        // Initial load
+        document.addEventListener('DOMContentLoaded', () => fetchTopics(false));
 
         async function vote(type, id, val, el) {
             const body = new FormData();

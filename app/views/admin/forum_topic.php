@@ -41,6 +41,19 @@ $stmt = $pdo->prepare("
 $stmt->execute([$voter_id, $topic_id]);
 $replies = $stmt->fetchAll();
 
+function buildReplyTree(array $elements, $parentId = null) {
+    $branch = array();
+    foreach ($elements as $element) {
+        if ($element['parent_id'] == $parentId) {
+            $children = buildReplyTree($elements, $element['id']);
+            $element['children'] = $children ?: [];
+            $branch[] = $element;
+        }
+    }
+    return $branch;
+}
+$replyTree = buildReplyTree($replies);
+
 $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''));
 ?>
 <!DOCTYPE html>
@@ -94,9 +107,12 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
         /* Comment Thread */
         .comment-thread { margin-top: 24px; padding-bottom: 60px; }
         .comment { display: flex; gap: 8px; margin-bottom: 16px; position: relative; }
-        .comment:hover .reply-mod-btn { opacity: 1; }
+        .comment:hover > .reply-mod-btn { opacity: 1; }
         
         .comment-vote-col { display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
+        .comment-thread-line { width: 2px; height: calc(100% - 32px); background: rgba(255,255,255,0.1); margin-top: 4px; border-radius: 2px; }
+        .comment-thread-line:hover { background: var(--accent-cyan); cursor: pointer; }
+        
         .comment-vote-btn { cursor: pointer; color: var(--text-muted); font-size: 18px; padding: 2px; }
         .comment-vote-btn:hover { background: rgba(255,255,255,0.1); border-radius: 4px; }
         .comment-vote-btn.up:hover, .comment-vote-btn.upvoted { color: #ff4500; }
@@ -112,8 +128,10 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
         .comment-action-btn { background: transparent; border: none; color: var(--text-muted); font-size: 12px; font-weight: 600; padding: 4px 6px; border-radius: 4px; display: flex; align-items: center; gap: 4px; cursor: pointer; transition: 0.2s; }
         .comment-action-btn:hover { background: rgba(255,255,255,0.1); color: var(--text-primary); }
         
-        .reply-mod-btn { position: absolute; top: 0; right: 0; background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); padding: 2px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; opacity: 0; transition: opacity 0.2s; }
+        .reply-mod-btn { position: absolute; top: 0; right: 0; background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); padding: 2px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; opacity: 0; transition: opacity 0.2s; z-index: 10;}
         .reply-mod-btn:hover { background: rgba(239,68,68,0.2); }
+        
+        .inline-reply-box { margin-top: 12px; display: none; }
     </style>
 </head>
 <body class="dashboard-layout">
@@ -214,13 +232,20 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
 
                 <!-- REPLIES -->
                 <div class="comment-thread">
-                    <?php foreach ($replies as $reply): ?>
-                    <?php $r_author = trim(($reply['first_name'] ?? '') . ' ' . ($reply['last_name'] ?? '')); ?>
-                    <div class="comment">
+                    <?php 
+                    function renderReplies($replies, $level = 0) {
+                        global $full_name, $topic;
+                        foreach ($replies as $reply): 
+                            $r_author = trim(($reply['first_name'] ?? '') . ' ' . ($reply['last_name'] ?? ''));
+                            $marginLeft = $level > 0 ? 'margin-left: 12px;' : '';
+                    ?>
+                    <div class="comment" style="<?= $marginLeft ?>">
                         <button class="reply-mod-btn" onclick="moderateReply(<?= $reply['id'] ?>)"><i class="ph ph-trash"></i> DELETE</button>
                         <div class="comment-vote-col">
                             <img src="https://ui-avatars.com/api/?name=<?= urlencode($r_author) ?>&background=random&color=fff&size=32" style="width:28px; height:28px; border-radius:50%; margin-bottom:8px;">
-                            <div style="width:2px; height:100%; background:rgba(255,255,255,0.1); margin-top:4px;"></div>
+                            <?php if (!empty($reply['children'])): ?>
+                            <div class="comment-thread-line"></div>
+                            <?php endif; ?>
                         </div>
                         <div class="comment-content">
                             <div class="comment-meta">
@@ -234,12 +259,40 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
                                 <i class="ph ph-caret-up comment-vote-btn up <?= $reply['user_vote'] == 1 ? 'upvoted' : '' ?>" onclick="vote('reply', <?= $reply['id'] ?>, <?= $reply['user_vote'] == 1 ? 0 : 1 ?>, this)"></i>
                                 <span style="font-size:12px; font-weight:bold; color:var(--text-primary); display:flex; align-items:center;" id="score-reply-<?= $reply['id'] ?>"><?= $reply['score'] ?></span>
                                 <i class="ph ph-caret-down comment-vote-btn down <?= $reply['user_vote'] == -1 ? 'downvoted' : '' ?>" onclick="vote('reply', <?= $reply['id'] ?>, <?= $reply['user_vote'] == -1 ? 0 : -1 ?>, this)"></i>
-                                <button class="comment-action-btn"><i class="ph ph-chat-teardrop"></i> Reply</button>
-                                <button class="comment-action-btn"><i class="ph ph-share-network"></i> Share</button>
+                                <?php if (!$topic['is_locked']): ?>
+                                <button class="comment-action-btn" onclick="toggleInlineReply(<?= $reply['id'] ?>)"><i class="ph ph-chat-teardrop"></i> Reply</button>
+                                <?php endif; ?>
+                                <button class="comment-action-btn" onclick="navigator.clipboard.writeText(window.location.href); showToast('Link copied!');"><i class="ph ph-share-network"></i> Share</button>
+                            </div>
+                            
+                            <!-- Inline Reply Box -->
+                            <div class="inline-reply-box" id="inline-reply-<?= $reply['id'] ?>">
+                                <form onsubmit="submitInlineReply(event, <?= $reply['id'] ?>)">
+                                    <div class="reply-box-inner">
+                                        <textarea id="inline-reply-content-<?= $reply['id'] ?>" rows="3" style="width:100%; background:transparent; border:none; color:var(--text-primary); padding:12px; font-family:var(--font-sans); resize:vertical; outline:none;" placeholder="Reply to u/<?= htmlspecialchars(strtolower(str_replace(' ', '', $r_author))) ?>" required></textarea>
+                                        <div style="background:rgba(255,255,255,0.02); border-top:1px solid var(--border-color); padding:8px; display:flex; justify-content:flex-end; gap:8px; align-items:center;">
+                                            <button type="button" onclick="toggleInlineReply(<?= $reply['id'] ?>)" style="background:transparent; color:var(--text-primary); border:1px solid var(--border-color); padding:4px 12px; border-radius:20px; font-weight:600; cursor:pointer;">Cancel</button>
+                                            <button type="submit" id="inline-reply-btn-<?= $reply['id'] ?>" style="background:var(--text-primary); color:#000; border:none; padding:4px 12px; border-radius:20px; font-weight:600; cursor:pointer;">Reply</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- Nested Replies -->
+                            <div style="margin-top: 12px;">
+                                <?php 
+                                if (!empty($reply['children'])) {
+                                    renderReplies($reply['children'], $level + 1);
+                                }
+                                ?>
                             </div>
                         </div>
                     </div>
-                    <?php endforeach; ?>
+                    <?php 
+                        endforeach; 
+                    } 
+                    renderReplies($replyTree);
+                    ?>
                 </div>
 
             </div>
@@ -370,6 +423,29 @@ $author = trim(($topic['first_name'] ?? '') . ' ' . ($topic['last_name'] ?? ''))
                     else { showToast(data.message, true); btn.disabled = false; btn.textContent = 'Comment'; }
                 } catch (err) { showToast('Network error.', true); btn.disabled = false; btn.textContent = 'Comment'; }
             });
+        }
+        function toggleInlineReply(replyId) {
+            const box = document.getElementById(`inline-reply-${replyId}`);
+            box.style.display = box.style.display === 'block' ? 'none' : 'block';
+        }
+
+        async function submitInlineReply(e, parentId) {
+            e.preventDefault();
+            const btn = document.getElementById(`inline-reply-btn-${parentId}`);
+            const content = document.getElementById(`inline-reply-content-${parentId}`).value;
+            btn.disabled = true; btn.textContent = '...';
+            
+            const body = new FormData();
+            body.append('topic_id', <?= $topic['id'] ?>);
+            body.append('parent_id', parentId);
+            body.append('content', content);
+
+            try {
+                const res = await fetch('<?= BASE_URL ?>/api/forum/add_reply', { method: 'POST', body });
+                const data = await res.json();
+                if (data.success) location.reload();
+                else { showToast(data.message, true); btn.disabled = false; btn.textContent = 'Reply'; }
+            } catch (err) { showToast('Network error.', true); btn.disabled = false; btn.textContent = 'Reply'; }
         }
     </script>
 </body>

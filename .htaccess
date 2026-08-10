@@ -39,6 +39,7 @@ RewriteRule ^api/state_controller/?$     app/api/state_controller.php           
 RewriteRule ^api/cast_vote/?$            app/api/cast_vote.php                      [END,QSA]
 RewriteRule ^api/apply_candidacy/?$      app/api/apply_candidacy.php                [END,QSA]
 RewriteRule ^api/review_application/?$   app/api/review_application.php             [END,QSA]
+RewriteRule ^api/forum/get_topics/?$     app/api/forum_get_topics.php               [END,QSA]
 RewriteRule ^api/forum/create_topic/?$   app/api/forum_create_topic.php             [END,QSA]
 RewriteRule ^api/forum/add_reply/?$      app/api/forum_add_reply.php                [END,QSA]
 RewriteRule ^api/forum/moderate/?$       app/api/forum_moderate.php                 [END,QSA]
