@@ -1,14 +1,12 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/app/config/database.php';
 // If already logged in, redirect to dashboard based on role
 if (isset($_SESSION['user_id'])) {
     if ($_SESSION['role'] === 'admin') {
-        header("Location: app/views/admin/dashboard.php");
+        header("Location: " . BASE_URL . "/admin/dashboard");
         exit();
     } else {
-        header("Location: app/views/member/dashboard.php");
+        header("Location: " . BASE_URL . "/member/dashboard");
         exit();
     }
 }
@@ -21,7 +19,7 @@ if (isset($_SESSION['user_id'])) {
     <title>Masonry Voting System - Login</title>
     <!-- Phosphor Icons -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
 </head>
 <body class="login-body">
     <div class="login-card">
@@ -54,7 +52,7 @@ if (isset($_SESSION['user_id'])) {
             <?php unset($_SESSION['success']); ?>
         <?php endif; ?>
 
-        <form action="app/core/auth.php" method="POST">
+        <form action="<?= BASE_URL ?>/auth" method="POST">
             <div class="form-group">
                 <label for="username">USERNAME OR EMAIL</label>
                 <div class="input-with-icon">

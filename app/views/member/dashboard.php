@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../../app/config/database.php';
 // Check if user is logged in
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'voter') {
     $_SESSION['error'] = 'Access denied. Please log in.';
-    header("Location: ../../../index.php");
+    header("Location: " . BASE_URL . "/");
     exit();
 }
 
@@ -21,7 +21,7 @@ $full_name = trim($first_name . ' ' . $last_name);
     <title>Member Dashboard - Masonry Voting</title>
     <!-- Phosphor Icons -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <link rel="stylesheet" href="../../../assets/css/style.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
     <style>
         .id-card {
             background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%);
@@ -92,7 +92,7 @@ $full_name = trim($first_name . ' ' . $last_name);
         </div>
         
         <ul class="nav-links">
-            <li><a href="dashboard.php" class="active"><i class="ph ph-squares-four"></i> OVERVIEW</a></li>
+            <li><a href="<?= BASE_URL ?>/member/dashboard" class="active"><i class="ph ph-squares-four"></i> OVERVIEW</a></li>
             <li><a href="#"><i class="ph ph-check-square-offset"></i> BALLOTS</a></li>
             <li><a href="#"><i class="ph ph-clock-counter-clockwise"></i> HISTORY</a></li>
             <li><a href="#"><i class="ph ph-gear"></i> PREFERENCES</a></li>
@@ -119,7 +119,7 @@ $full_name = trim($first_name . ' ' . $last_name);
                     </div>
                     <div class="user-info">
                         <span class="user-name"><?= htmlspecialchars(strtoupper($full_name)); ?></span>
-                        <a href="../../core/logout.php" class="logout-link">LOGOUT</a>
+                        <a href="<?= BASE_URL ?>/logout" class="logout-link">LOGOUT</a>
                     </div>
                 </div>
             </div>

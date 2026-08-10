@@ -1,0 +1,19 @@
+Options -Indexes
+RewriteEngine On
+RewriteBase /masonry_voting_system/
+
+# -----------------------------------------------
+# Clean URL routing
+# [END] stops ALL further rewrite passes after
+# the internal rewrite, preventing the 403 loop.
+# -----------------------------------------------
+RewriteRule ^$                      index.php                           [END]
+RewriteRule ^login/?$               index.php                           [END]
+RewriteRule ^auth/?$                app/core/auth.php                   [END,QSA]
+RewriteRule ^logout/?$              app/core/logout.php                 [END]
+
+RewriteRule ^admin/dashboard/?$     app/views/admin/dashboard.php       [END]
+RewriteRule ^admin/members/?$       app/views/admin/members.php         [END]
+RewriteRule ^admin/chapters/?$      app/views/admin/chapters.php        [END]
+
+RewriteRule ^member/dashboard/?$    app/views/member/dashboard.php      [END]

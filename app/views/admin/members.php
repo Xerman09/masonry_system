@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../../app/config/database.php';
 // Check if user is logged in and is an admin
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     $_SESSION['error'] = 'Access denied.';
-    header("Location: ../../../index.php");
+    header("Location: " . BASE_URL . "/");
     exit();
 }
 
@@ -84,7 +84,7 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register Voter - Masonry Admin</title>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <link rel="stylesheet" href="../../../assets/css/style.css?v=3">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
     <style>
         .register-form-container {
             background-color: var(--bg-card);
@@ -146,9 +146,9 @@ try {
         </div>
         
         <ul class="nav-links">
-            <li><a href="dashboard.php"><i class="ph ph-squares-four"></i> DASHBOARD</a></li>
-            <li><a href="chapters.php"><i class="ph ph-bank"></i> CHAPTERS</a></li>
-            <li><a href="members.php" class="active"><i class="ph ph-users"></i> MEMBERS</a></li>
+            <li><a href="<?= BASE_URL ?>/admin/dashboard"><i class="ph ph-squares-four"></i> DASHBOARD</a></li>
+            <li><a href="<?= BASE_URL ?>/admin/chapters"><i class="ph ph-bank"></i> CHAPTERS</a></li>
+            <li><a href="<?= BASE_URL ?>/admin/members" class="active"><i class="ph ph-users"></i> MEMBERS</a></li>
             <li><a href="#"><i class="ph ph-list-dashes"></i> ACTIVE POLLS</a></li>
             <li><a href="#"><i class="ph ph-chart-bar"></i> RESULTS</a></li>
             <li><a href="#"><i class="ph ph-gear"></i> SETTINGS</a></li>
@@ -175,7 +175,7 @@ try {
                     </div>
                     <div class="user-info">
                         <span class="user-name"><?= htmlspecialchars(strtoupper($_SESSION['username'])); ?>_USER</span>
-                        <a href="../../core/logout.php" class="logout-link">LOGOUT</a>
+                        <a href="<?= BASE_URL ?>/logout" class="logout-link">LOGOUT</a>
                     </div>
                 </div>
             </div>
@@ -251,7 +251,7 @@ try {
                         <h2><i class="ph ph-user-plus" style="vertical-align: middle; margin-right: 8px;"></i> Register Member</h2>
                         <button class="modal-close" onclick="closeModal()"><i class="ph ph-x"></i></button>
                     </div>
-                    <form action="members.php" method="POST">
+                    <form action="<?= BASE_URL ?>/admin/members" method="POST">
                         <div style="display: flex; gap: 16px; margin-bottom: 24px;">
                             <div class="form-group" style="flex: 1; margin-bottom: 0;">
                                 <label for="first_name">FIRST NAME</label>

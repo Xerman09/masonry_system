@@ -10,6 +10,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Base URL for all redirects and links
+define('BASE_URL', '/masonry_voting_system');
+
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'masonry_voting');
 define('DB_USER', 'root');

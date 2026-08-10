@@ -14,7 +14,7 @@ if (isset($_POST['login'])) {
     
     if (empty($username) || empty($password)) {
         $_SESSION['error'] = 'Please enter both username and password.';
-        header('Location: ../../index.php');
+        header('Location: ' . BASE_URL . '/');
         exit();
     }
     
@@ -23,7 +23,7 @@ if (isset($_POST['login'])) {
             ? "Database error: " . $_SESSION['db_error']
             : 'Database connection error. Have you run setup.php?';
         $_SESSION['error'] = $msg;
-        header('Location: ../../index.php');
+        header('Location: ' . BASE_URL . '/');
         exit();
     }
     
@@ -46,25 +46,25 @@ if (isset($_POST['login'])) {
             
             // Redirect based on role
             if ($user['role'] === 'admin') {
-                header('Location: ../../app/views/admin/dashboard.php');
+                header('Location: ' . BASE_URL . '/admin/dashboard');
             } else {
-                header('Location: ../../app/views/member/dashboard.php');
+                header('Location: ' . BASE_URL . '/member/dashboard');
             }
             exit();
         } else {
             $_SESSION['error'] = 'Invalid username or password.';
-            header('Location: ../../index.php');
+            header('Location: ' . BASE_URL . '/');
             exit();
         }
         
     } catch (PDOException $e) {
         $_SESSION['error'] = 'Login failed: ' . $e->getMessage();
-        header('Location: ../../index.php');
+        header('Location: ' . BASE_URL . '/');
         exit();
     }
 } else {
     // Direct access without form — redirect to login
-    header('Location: ../../index.php');
+    header('Location: ' . BASE_URL . '/');
     exit();
 }
 ?>
